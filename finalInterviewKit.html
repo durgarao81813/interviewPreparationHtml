@@ -312,6 +312,7 @@ dialog#ed{z-index:5}
 .pchip{border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;border-radius:999px;padding:4px 11px;font-size:12px;cursor:pointer}
 .pchip.on{background:#6366f1;border-color:#6366f1;color:#fff}.pchip small{opacity:.75}
 .pbanner{padding:9px 12px;border-radius:8px;background:rgba(99,102,241,.14);margin:6px 0 10px;font-size:14px}
+.qio{width:100%;box-sizing:border-box;font:13px ui-monospace,Menlo,Consolas,monospace;border:1px solid rgba(128,128,128,.4);border-radius:8px;padding:8px;background:transparent;color:inherit;resize:vertical}
 </style>
 </head>
 <body>
@@ -2747,6 +2748,351 @@ document.addEventListener('change', e => {
   if (t.id === 'prSt'){ ui.prSt = t.value; ui.prN = 30; renderPrList(); }
 });
 
+/* ---------- Streams API reference, more Streams questions, sample input and output ---------- */
+const P8_M = String.raw`
+@@Streams: create (every way)
+Collection.stream() / parallelStream()~From a List, Set or Queue~list.stream()
+Arrays.stream(arr) / (arr, from, to)~From an array or a part of it~Arrays.stream(a, 1, 3)
+Stream.of(a, b, c)~From values or an array~Stream.of("a", "b")
+Stream.iterate(seed, f)~Infinite; add limit~Stream.iterate(1, n -> n * 2).limit(5)
+Stream.iterate(seed, hasNext, f)~Finite, like a for loop (Java 9)~Stream.iterate(1, n -> n < 100, n -> n * 2)
+Stream.generate(supplier)~Infinite from a supplier~Stream.generate(Math::random).limit(3)
+Stream.concat(a, b)~Join two streams~Stream.concat(s1, s2)
+Stream.empty() / Stream.ofNullable(x)~Empty stream; one element or empty~Stream.ofNullable(null)
+Stream.builder()~Add elements, then build~Stream.<String>builder().add("a").build()
+String.chars() / String.lines()~IntStream of chars; Stream of lines~"abc".chars()
+Arrays.stream(s.split(" "))~Stream of words~Arrays.stream("a b c".split(" "))
+Pattern.splitAsStream(text)~Regex split as a stream~Pattern.compile(",").splitAsStream("a,b")
+map.entrySet().stream()~Stream of Map entries~map.entrySet().stream()
+Files.lines(path)~Stream of file lines; close it~try (Stream<String> s = Files.lines(p)) { }
+new Random().ints(n, min, max)~Random IntStream~new Random().ints(5, 1, 10)
+IntStream.range / rangeClosed~End excluded / included~IntStream.rangeClosed(1, 5)
+Optional.stream()~Stream of 0 or 1 element~opt.stream()
+@@Streams: intermediate operators
+filter(Predicate)~Keep matching elements~.filter(n -> n > 3)
+map(Function)~One in, one out~.map(String::length)
+mapToInt(ToIntFunction)~To IntStream~.mapToInt(String::length)
+mapToLong / mapToDouble~To LongStream / DoubleStream~.mapToDouble(Emp::getSalary)
+mapToObj(IntFunction)~Primitive stream to objects~IntStream.range(0, 3).mapToObj(i -> "n" + i)
+boxed()~IntStream to Stream<Integer>~.boxed()
+asLongStream() / asDoubleStream()~Widen a primitive stream~intStream.asDoubleStream()
+flatMap(Function)~One in, many out~.flatMap(s -> Arrays.stream(s.split(" ")))
+flatMapToInt(Function)~One in, many ints out~.flatMapToInt(String::chars)
+mapMulti(BiConsumer)~0, 1 or many out (Java 16)~.<Integer>mapMulti((n, sink) -> { sink.accept(n); sink.accept(n); })
+distinct()~Uses equals and hashCode~.distinct()
+sorted()~Natural order; needs Comparable~.sorted()
+sorted(Comparator)~Custom order~.sorted(Comparator.comparing(Emp::getName))
+limit(n)~Keep the first n~.limit(3)
+skip(n)~Drop the first n~.skip(2)
+takeWhile(Predicate)~Take until the first false (Java 9)~.takeWhile(n -> n < 10)
+dropWhile(Predicate)~Drop until the first false (Java 9)~.dropWhile(n -> n < 10)
+peek(Consumer)~Look without changing; for debugging~.peek(System.out::println)
+parallel() / sequential()~Choose the mode~.parallel()
+unordered()~Lets parallel operations run faster~.unordered()
+onClose(Runnable)~Cleanup when the stream is closed~.onClose(() -> System.out.println("closed"))
+Lazy~Nothing runs until a terminal operation is called~Stream s = list.stream().filter(x -> true); // nothing runs
+Stateless and stateful~map and filter are stateless; sorted and distinct are stateful~
+@@Comparator (every format)
+Comparator.naturalOrder()~Ascending (Comparable types)~list.sort(Comparator.naturalOrder())
+Comparator.reverseOrder()~Descending~list.sort(Comparator.reverseOrder())
+Comparator.comparing(keyFn)~Compare by a key~Comparator.comparing(Emp::getName)
+Comparator.comparing(keyFn, keyComparator)~Key plus its own order~comparing(Emp::getName, String.CASE_INSENSITIVE_ORDER)
+comparingInt / comparingLong / comparingDouble~No boxing~comparingInt(Emp::getAge)
+thenComparing(keyFn)~Tie-breaker~.thenComparing(Emp::getName)
+thenComparing(keyFn, keyComparator)~Tie-breaker with custom order~.thenComparing(Emp::getName, Comparator.reverseOrder())
+thenComparing(Comparator)~Tie-breaker with a Comparator~.thenComparing(Comparator.naturalOrder())
+thenComparingInt / thenComparingLong / thenComparingDouble~Primitive tie-breaker~.thenComparingInt(Emp::getAge)
+reversed()~Flip the whole order~comparing(Emp::getAge).reversed()
+Comparator.nullsFirst(c) / nullsLast(c)~Handle null values~nullsFirst(Comparator.naturalOrder())
+Lambda comparator~Negative, zero or positive~(a, b) -> Integer.compare(a.getAge(), b.getAge())
+Integer.compare(a, b)~Safe; a - b can overflow~(a, b) -> Integer.compare(a, b)
+String.CASE_INSENSITIVE_ORDER~Ignore case~list.sort(String.CASE_INSENSITIVE_ORDER)
+Map.Entry.comparingByKey() / comparingByValue()~Sort entries~comparingByValue(Comparator.reverseOrder())
+list.sort(c) / Collections.sort(list, c)~Sort a List in place~list.sort(null) // natural order
+stream.sorted(c) / max(c) / min(c)~Use a Comparator in a stream~.max(Comparator.comparingInt(String::length))
+Arrays.sort(T[], c)~Only for object arrays, not int[]~Arrays.sort(words, Comparator.comparing(String::length))
+TreeSet / TreeMap / PriorityQueue(c)~Sorted collections; equal keys count as duplicates~new TreeSet<>(Comparator.reverseOrder())
+Comparable.compareTo~Natural order written inside the class~class Emp implements Comparable<Emp> { }
+@@Streams: terminal operators
+forEach(Consumer)~Order not guaranteed in parallel~.forEach(System.out::println)
+forEachOrdered(Consumer)~Keeps encounter order~.forEachOrdered(System.out::println)
+collect(Collector)~Build a collection or value~.collect(Collectors.toList())
+toList()~Unmodifiable List (Java 16)~.toList()
+toArray() / toArray(IntFunction)~Make an array~.toArray(String[]::new)
+reduce(identity, BinaryOperator)~Always returns a value~.reduce(0, Integer::sum)
+reduce(BinaryOperator)~Returns Optional~.reduce(Integer::max)
+reduce(identity, accumulator, combiner)~Result type can differ; combiner joins parallel parts~.reduce(0, (sum, s) -> sum + s.length(), Integer::sum)
+count()~Returns long~.count()
+min(Comparator) / max(Comparator)~Returns Optional~.max(Comparator.naturalOrder())
+findFirst() / findAny()~Optional; short-circuit~.findFirst()
+anyMatch / allMatch / noneMatch~boolean; short-circuit~.allMatch(n -> n > 0)
+iterator() / spliterator()~Loop by hand~Iterator<String> it = stream.iterator();
+Optional results~get, orElse, orElseGet, orElseThrow, ifPresent, map~.findFirst().orElse("none")
+IntStream sum / average / min / max~Built in for number streams~IntStream.of(1, 2).sum()
+summaryStatistics()~count, sum, min, max, average in one pass~.summaryStatistics().getMax()
+average()~Returns OptionalDouble~.average().orElse(0)
+A stream can be used only once~A second terminal call throws IllegalStateException~
+@@Collectors (every method)
+toList() / toUnmodifiableList()~Make a List~Collectors.toList()
+toSet() / toUnmodifiableSet()~Make a Set~Collectors.toSet()
+toCollection(Supplier)~Any collection type~Collectors.toCollection(TreeSet::new)
+toMap(keyFn, valueFn)~Throws on a duplicate key~toMap(Emp::getId, Emp::getName)
+toMap(keyFn, valueFn, merge)~Merge duplicate keys~toMap(w -> w, String::length, (a, b) -> a)
+toMap(keyFn, valueFn, merge, mapSupplier)~Choose the Map type~toMap(k, v, (a, b) -> a, LinkedHashMap::new)
+toUnmodifiableMap(keyFn, valueFn)~Read-only Map~Collectors.toUnmodifiableMap(k, v)
+joining() / joining(sep) / joining(sep, prefix, suffix)~Join Strings~joining(", ", "[", "]")
+counting()~Count as Long~groupingBy(Emp::getDept, counting())
+summingInt / summingLong / summingDouble~Total~summingDouble(Emp::getSalary)
+averagingInt / averagingLong / averagingDouble~Average~averagingInt(Emp::getAge)
+minBy(c) / maxBy(c)~Returns Optional~maxBy(comparingDouble(Emp::getSalary))
+summarizingInt / summarizingLong / summarizingDouble~Statistics object~summarizingInt(Emp::getAge)
+groupingBy(fn)~Map<K, List<T>>~groupingBy(Emp::getDept)
+groupingBy(fn, downstream)~Group, then process each group~groupingBy(Emp::getDept, counting())
+groupingBy(fn, mapFactory, downstream)~Choose the Map type~groupingBy(Emp::getDept, TreeMap::new, toList())
+groupingByConcurrent(fn)~ConcurrentMap for parallel streams~Collectors.groupingByConcurrent(Emp::getDept)
+partitioningBy(predicate)~Map<Boolean, List<T>>~partitioningBy(n -> n > 5)
+partitioningBy(predicate, downstream)~Split, then process~partitioningBy(n -> n > 5, counting())
+mapping(fn, downstream)~Convert before collecting~mapping(Emp::getName, toList())
+filtering(predicate, downstream)~Filter inside a group (Java 9)~filtering(e -> e.getAge() > 30, toList())
+flatMapping(fn, downstream)~Flatten inside a group (Java 9)~flatMapping(e -> e.getSkills().stream(), toSet())
+reducing(identity, op) / reducing(identity, mapper, op)~Reduce inside a group~reducing(0, Emp::getSalary, Integer::sum)
+collectingAndThen(collector, fn)~Change the final result~collectingAndThen(toList(), Collections::unmodifiableList)
+teeing(c1, c2, merger)~Two collectors in one pass (Java 12)~teeing(counting(), summingInt(x -> x), (n, s) -> s / n)
+@@Primitive streams (IntStream, LongStream, DoubleStream)
+IntStream.of / range / rangeClosed~Create~IntStream.rangeClosed(1, 5)
+sum() / average() / min() / max() / count()~Built in~IntStream.range(1, 4).sum()
+summaryStatistics()~All five in one pass~IntStream.of(1, 2, 3).summaryStatistics()
+boxed()~To Stream<Integer>~IntStream.range(0, 3).boxed().toList()
+mapToObj(fn)~To objects~IntStream.range(0, 3).mapToObj(Integer::toString)
+mapToLong / mapToDouble~Convert~IntStream.range(0, 3).mapToDouble(i -> i)
+asLongStream / asDoubleStream~Widen~IntStream.of(1).asDoubleStream()
+toArray()~Make int[]~IntStream.range(0, 3).toArray()
+anyMatch / allMatch / noneMatch~Same as object streams~IntStream.of(1, 2).anyMatch(i -> i > 1)
+iterate / generate~Infinite streams~IntStream.iterate(1, i -> i * 2).limit(5)
+average() returns OptionalDouble~Use orElse~IntStream.empty().average().orElse(0)
+`;
+const P8_Q = String.raw`
+@@Streams
+e~Sort Strings by length~Use Comparator.comparing.~["pear","fig","apple"]~[fig, pear, apple]
+e~Sort Persons by age with comparingInt~Youngest first.~Ann 30, Bob 25, Cid 28~[Bob, Cid, Ann]
+e~Sort in reverse order with reversed()~Numbers, highest first.~{N}~[9, 8, 5, 2, 2, 1]
+e~Sort Strings ignoring case~Use String.CASE_INSENSITIVE_ORDER.~["b","A","c"]~[A, b, c]
+m~Sort with a lambda comparator~Sort Persons by age with (a, b) -> ... and explain the sign.~Ann 30, Bob 25~[Bob, Ann]
+m~Chain thenComparing~Department ascending, then salary descending, then name.~{E}~[Dee, Cid, Ann, Bob]
+m~Comparator.comparing with a key comparator~Sort names by last letter, ignoring case.~["Bob","Ann","Cid"]~[Bob, Cid, Ann]
+m~nullsFirst and nullsLast~Sort a List that contains null.~["b", null, "a"]~nullsFirst: [null, a, b]. nullsLast: [a, b, null]
+m~Sort Map entries by value, then key~Value ascending, then key.~{b=2, a=2, c=1}~[c=1, a=2, b=2]
+m~Longest and shortest word with a Comparator~Use max and min.~{W}~max: stream. min: api
+m~Sort an object array with Arrays.sort~Longest String first.~["pear","fig","apple"]~[apple, pear, fig]
+m~TreeSet with a Comparator~Keep unique Strings, compared by length.~["aa","b","cc"]~[b, aa] (cc counts as a duplicate of aa)
+h~Sort by city, then age, nulls last~Some cities are null.~Ann Pune 30, Bob null 25, Cid Delhi 40~[Cid, Ann, Bob]
+h~Top 2 salaries with a PriorityQueue~Keep the 2 highest.~{E}~[40000, 50000]
+m~groupingBy into a TreeMap with mapping~Sorted departments with name lists.~{E}~{HR=[Cid, Dee], IT=[Ann, Bob]}
+m~toMap into a LinkedHashMap~Name to salary, keeping order.~{E}~{Ann=50000, Bob=40000, Cid=30000, Dee=35000}
+m~summingDouble and averagingDouble~Total and average salary.~{E}~total 155000.0, average 38750.0
+m~summarizingDouble~Min, max, average and count of salary.~{E}~min 30000.0, max 50000.0, avg 38750.0, count 4
+m~IntStream average and max~Use OptionalDouble and OptionalInt.~{N}~average 4.5, max 9
+m~partitioningBy with mapping~Names of employees earning at least 40000 and the rest.~{E}~{false=[Cid, Dee], true=[Ann, Bob]}
+m~Handle the Optional from max()~Use orElse and orElseThrow on an empty List.~[]~orElse(0) gives 0. orElseThrow() throws NoSuchElementException
+m~Count distinct words~Use distinct and count.~{W}~3
+h~Average salary with teeing~Use teeing with summingInt and counting.~{E}~38750.0
+h~Top earner name per department~Use groupingBy, collectingAndThen and maxBy.~{E}~{IT=Ann, HR=Dee}
+h~Count words by first letter, highest count first~Return a LinkedHashMap.~["java","jdk","spring"]~{j=2, s=1}
+h~Total salary per department, highest first~Return a sorted list of entries.~{E}~[IT=90000, HR=65000]
+h~Count letters and distinct letters~Use flatMap and chars.~{W}~17 letters, 10 distinct
+h~Group consecutive equal numbers~Use streams only.~[1,1,2,2,2,3]~[[1, 1], [2, 2, 2], [3]]
+h~Running total~Use streams only.~[1,2,3,4]~[1, 3, 6, 10]
+h~Parallel reduce with a combiner~Sum the word lengths in parallel.~{W}~17 (same as sequential)
+`;
+const P8_IO = String.raw`
+Create a stream from a List, an array and values~List.of(1,2,3), new int[]{1,2,3}, Stream.of(1,2,3)~Each stream gives 1 2 3
+Create a stream with Stream.iterate~start 1, multiply by 2~1 2 4 8 16
+Create a stream with Stream.generate~Math.random()~5 random numbers, for example 0.42 0.91 0.07 0.55 0.13
+Join two streams with Stream.concat~[1,2] and [3,4]~[1, 2, 3, 4]
+Use IntStream.range and rangeClosed~range(1,6) and rangeClosed(1,100)~1 2 3 4 5 and 5050
+Stream the characters of a String~"HelloWorld"~2
+Create an empty stream and a stream from a possibly null value~null~empty stream, no NullPointerException
+Intermediate: filter~["a","","b",""]~[a, b]
+Intermediate: map~{W}~[4, 6, 3, 4]
+Intermediate: mapToInt, mapToLong, mapToDouble~{E}~age sum 143, salary sum 155000.0
+Intermediate: mapToObj~IntStream.range(1, 4)~[No1, No2, No3]
+Intermediate: boxed~IntStream.of(3,1,2)~[3, 1, 2]
+Intermediate: distinct~["Java","java","API","api"]~[java, api]
+Intermediate: sorted() natural order~{N}~[1, 2, 2, 5, 8, 9]
+Intermediate: sorted(Comparator)~Ann 30, Bob 25, Cid 30~[Ann, Cid, Bob]
+Intermediate: limit~{N}~[5, 2, 8]
+Intermediate: skip~{N}~[8, 2, 9, 1]
+Intermediate: peek~[1,2,3,4] with filter even~before 1, before 2, after 2, before 3, before 4, after 4 (one element at a time)
+Terminal: forEach~["Sam","Anu"]~Sam and Anu on two lines
+Terminal: count~[5,12,8,20,11]~3
+Terminal: min and max~Ann 32, Bob 28, Cid 45~youngest Bob, oldest Cid
+Terminal: findFirst~["Raj","Sam","Sita"]~Sam (with ["Raj","Anu"] you get none)
+Terminal: anyMatch~[50000, 120000, 30000]~true
+Terminal: allMatch~[2,4,6] and {N}~true, then false
+Terminal: noneMatch~["a","b"]~true
+Terminal: toArray~["a","b"]~String[] {"a","b"}
+Terminal: toList()~{N}~[2, 8, 2] (add throws UnsupportedOperationException)
+Intermediate: flatMap~["I love java","stream api"]~[I, love, java, stream, api]
+Intermediate: flatMapToInt~[{1,2},{3,4}]~10
+Intermediate: takeWhile~[1,4,9,12,3]~[1, 4, 9]
+Intermediate: dropWhile~[1,4,9,12,3]~[12, 3]
+Intermediate: mapMulti~[1,2]~[1, 1, 2, 2]
+Intermediate: sequential and parallel~numbers 1 to 1,000,000~500000500000 in both modes
+Intermediate: unordered~[3,1,3,2] with parallel distinct~[3, 1, 2] in any order
+Intermediate: lazy evaluation~a pipeline with peek and no terminal operation~Nothing prints. Add count() and peek prints.
+Short-circuit operations~[1,2,3,4,5,6] filter even, limit(2)~peek sees 1 2 3 4 only. Result [2, 4]
+Terminal: reduce with identity~[1,2,3,4]~24
+Terminal: reduce without identity~{W}~Optional[stream]
+Terminal: reduce with three arguments~{W}~17
+Terminal: findAny~[1,2,3,4,5] in parallel~any one element, for example 3
+Terminal: forEachOrdered~range(1,6) in parallel~1 2 3 4 5 (forEach may print 3 1 2 5 4)
+Terminal: iterator~["a","b"]~a then b
+Terminal: collect with Collectors.toSet and toCollection~{W}~[api, java, stream]
+Collectors.toMap with duplicate keys~{W}, word to length~{java=4, stream=6, api=3}
+Collectors.joining with prefix and suffix~["a","b","c"]~[a, b, c]
+Collectors.counting and summingInt~{E}~IT: 2 people, 90000. HR: 2 people, 65000
+Collectors.averagingInt and summarizingInt~ages of {E}~min 28, max 45, sum 143, average 35.75
+Collectors.minBy and maxBy~{E}~IT=Ann, HR=Dee
+Collectors.mapping~{E}~IT=[Ann, Bob], HR=[Cid, Dee]
+Collectors.filtering~{E}, age above 40~IT=0, HR=1 (IT is kept even though empty)
+Collectors.collectingAndThen~[3,1,2]~[3, 1, 2] (add throws UnsupportedOperationException)
+Collectors.partitioningBy with a downstream collector~marks [35, 80, 20, 90], pass mark 40~passed=2, failed=2
+Stream reuse~call count() twice on one stream~IllegalStateException: stream has already been operated upon or closed
+Optional results of streams~[] and {N}~empty: orElse(-1) gives -1. For {N} max gives 9
+Stream with null elements~["a", null, "b"]~[A, B]
+Exceptions inside a lambda~["1","x","3"], parse each~[1, 3]
+Modify a List while streaming~[1,2,3], add inside forEach~ConcurrentModificationException. Fix: collect into a new List.
+Collectors.flatMapping~Ann [java, sql] and Bob [java, spring], both in IT~IT=[java, sql, spring]
+Collectors.reducing~{E}~IT=90000, HR=65000
+Collectors.teeing~{N}~min=1, max=9
+Collectors.groupingBy with TreeMap and a downstream counting~{E}~{HR=2, IT=2}
+Nested groupingBy~Ann IT Pune, Bob IT Delhi, Cid HR Pune~IT={Pune=[Ann], Delhi=[Bob]}, HR={Pune=[Cid]}
+Custom Collector~["a","b","c"]~c,b,a
+Parallel streams pitfalls~range 0..1000 adding to a shared ArrayList in parallel~size often below 1000, or an exception. With collect(toList()) it is always 1000.
+Stream of Map entries~{java=4, stream=6, api=3, spring=5}~[stream=6, spring=5, java=4]
+Primitive streams versus boxed streams~sum of 1 to 1,000,000~500000500000 (IntStream avoids boxing, so it is faster and uses less memory)
+Infinite streams~Stream.iterate(2, n -> n + 1)~2 3 5 7 11 13 17 19 23 29
+Pipeline order~numbers 1 to 1000, keep even and square~Same result. filter first makes 500 map calls, map first makes 1000.
+Stateful versus stateless operations~sorted, distinct, map, limit~stateful: sorted, distinct. stateless: map. limit is short-circuit.
+Remove duplicates by a property~Ann a@x, Ann2 a@x, Bob b@x~[Ann, Bob]
+Sliding pairs~[1,2,3,4]~(1,2) (2,3) (3,4)
+Transpose a List of Lists~[[1,2,3],[4,5,6]]~[[1, 4], [2, 5], [3, 6]]
+Even numbers squared~[1,2,3,4]~[4, 16]
+Names starting with A~["Amy","Bob","Al"]~[AL, AMY]
+Second highest number~[5,9,2,9,7]~Optional[7]
+Highest paid employee per department~{E}~{IT=Ann, HR=Dee}
+Find the sum and average of a List~{N}~sum 27, average 4.5
+Print the numbers starting with 1~[10,15,8,49,25,98,32]~10 and 15
+Convert a List of Strings to uppercase~["a","b"]~[A, B]
+Find the maximum and minimum~{N}~max 9, min 1
+Check if all numbers are positive~[3,-1,5]~false
+Find the employee with the second highest salary~{E}~Bob
+Sort a Map by value using streams~{a=3, b=1, c=2}~{b=1, c=2, a=3}
+Find the common elements of two Lists~[1,2,3,4] and [3,4,5]~[3, 4]
+Get the names of employees older than 30, sorted by salary~{E}~[Cid, Dee, Ann]
+Convert a List of Lists into one sorted distinct List~[[3,1],[2,3]]~[1, 2, 3]
+Employee count per department, highest first~{E}~{IT=2, HR=2} (tie, either order)
+Find the top 3 highest paid employees per department~{E}~IT=[Ann, Bob], HR=[Dee, Cid]
+Partition numbers into primes and non-primes~numbers 1 to 10~primes [2, 3, 5, 7]. others [1, 4, 6, 8, 9, 10]
+Find the longest word per first letter~["java","jdk","spring","sql"]~{j=java, s=spring}
+Find duplicate elements~[1,2,3,2,4,3]~[2, 3]
+Word frequency~{W}~{java=2, stream=1, api=1}
+Group words by length~{W}~{3=[api], 4=[java, java], 6=[stream]}
+Split numbers into even and odd~{N}~{false=[5, 9, 1], true=[2, 8, 2]}
+Average salary per department~{E}~IT=45000.0, HR=32500.0
+Longest String~{W}~Optional[stream]
+Most frequent element~{N}~Optional[2]
+First 10 Fibonacci numbers~Stream.iterate with a pair~[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]
+Sum of a List~{N}~27
+Remove duplicates~{N}~[5, 2, 8, 9, 1]
+Count Strings longer than 3 characters~{W}~3
+Join names with commas~["Sam","Anu"]~Sam, Anu
+Top 3 numbers~{N}~[9, 8, 5]
+Flatten a List of Lists~[[1,2],[3]]~[1, 2, 3]
+`;
+const IO_SUB = {'{N}':'nums = [5, 2, 8, 2, 9, 1]', '{W}':'words = ["java", "stream", "api", "java"]',
+  '{E}':'Employees (name, dept, salary, age): Ann IT 50000 32, Bob IT 40000 28, Cid HR 30000 45, Dee HR 35000 38'};
+const ioFill = t => t.replace(/\{[NWE]\}/g, m => IO_SUB[m]);
+function addPack8(){
+  if (S.pack8V === 1) return;
+  let cat;
+  P8_M.trim().split('\n').forEach(l => {
+    if (l.startsWith('@@')){ const name = l.slice(2); cat = S.code.refs.find(c => c.name === name) || (S.code.refs.push({id:uid(), name, desc:'', methods:[]}), S.code.refs[S.code.refs.length - 1]); }
+    else { const [sig, desc, ex] = l.split('~'); if (!cat.methods.some(m => m.sig === sig)) cat.methods.push({id:uid(), sig, desc, ex}); }
+  });
+  P8_Q.trim().split('\n').forEach(l => {
+    if (l.startsWith('@@')){ cat = l.slice(2); return; }
+    const [d, title, problem, input, output] = l.split('~');
+    if (!S.code.questions.some(q => q.title === title))
+      S.code.questions.push({id:uid(), title, cat, diff:{e:'easy', m:'medium', h:'hard'}[d], status:'todo', problem, solution:'', notes:'', input:ioFill(input), output:ioFill(output)});
+  });
+  const map = {};
+  P8_IO.trim().split('\n').forEach(l => { const [t, i, o] = l.split('~'); map[t] = [ioFill(i), ioFill(o)]; });
+  S.code.questions.forEach(q => {
+    if (q.input || q.output) return;
+    if (map[q.title]) { q.input = map[q.title][0]; q.output = map[q.title][1]; return; }
+    const m = /^(.*?)\s+(?:gives|give|becomes)\s+(.*?)\.?$/.exec(q.problem || '');
+    if (m){ q.input = m[1]; q.output = m[2]; }
+  });
+  S.pack8V = 1;
+}
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.classList || !t.classList.contains('qio')) return;
+  const q = S.code.questions.find(x => x.id === t.dataset.qid); if (q){ q[t.dataset.f] = t.value; save(); }
+});
+
+const P9_M = String.raw`
+@@Streams: sorted() and Comparator, parameters explained
+sorted()~**Parameters:** none.¶**Why use it:** sorts in natural order. The class must implement Comparable, or you get ClassCastException.~Stream.of(3, 1, 2).sorted() // 1, 2, 3
+sorted(Comparator)~**1st parameter:** a Comparator that tells how to compare two elements.¶**Why add it:** natural order is not what you want, or the class is not Comparable. sorted is stateful: it reads every element before it passes the first one on.~names.stream().sorted(Comparator.comparing(String::length))
+Comparator.comparing(keyExtractor)~**1st parameter:** a function that returns the field to compare, for example Emp::getName.¶**Why add it:** the shortest way to sort by one field. The field must be Comparable.~sorted(Comparator.comparing(Emp::getName))
+Comparator.comparing(keyExtractor, keyComparator)~**1st:** the field. **2nd:** a Comparator for that field's values.¶**Why add the 2nd:** the field's natural order is not what you want, for example ignore case or highest first.~sorted(Comparator.comparing(Emp::getName, String.CASE_INSENSITIVE_ORDER))
+Comparator.comparing(Emp::getSalary, Comparator.reverseOrder())~**2nd parameter:** reverseOrder().¶**Why add it:** sort that one field descending without flipping any other sort level.~sorted(Comparator.comparing(Emp::getSalary, Comparator.reverseOrder()))
+Comparator.comparingInt / comparingDouble~**1st parameter:** a function that returns int (or double).¶**Why use it:** no boxing, so it is faster than comparing() for numbers.~sorted(Comparator.comparingInt(Emp::getAge))
+thenComparing(keyExtractor)~**1st parameter:** the field used only when the first comparison says the two are equal.¶**Why add it:** break ties, like ORDER BY dept, name in SQL.~sorted(Comparator.comparing(Emp::getDept).thenComparing(Emp::getName))
+thenComparing(keyExtractor, keyComparator)~**1st:** tie-break field. **2nd:** order for that field.¶**Why add the 2nd:** break ties in a different direction.~.thenComparing(Emp::getSalary, Comparator.reverseOrder())
+thenComparing(Comparator)~**1st parameter:** a ready-made Comparator.¶**Why use it:** reuse an existing Comparator as the tie-breaker.~.thenComparing(Comparator.naturalOrder())
+thenComparingInt / thenComparingDouble~**1st parameter:** function returning a primitive.¶**Why use it:** tie-break on a number without boxing.~.thenComparingInt(Emp::getAge)
+reversed()~**Parameters:** none.¶**Why use it:** flips a finished Comparator. It flips the whole chain, so comparing(a).thenComparing(b).reversed() reverses both. To reverse one level, pass reverseOrder() as the 2nd parameter.~sorted(Comparator.comparingInt(Emp::getAge).reversed())
+Comparator.naturalOrder() / reverseOrder()~**Parameters:** none.¶**Why use it:** pass as the key comparator or to sorted when you just want ascending or descending.~sorted(Comparator.reverseOrder())
+Comparator.nullsFirst(c) / nullsLast(c)~**1st parameter:** the Comparator for the non-null values.¶**Why add it:** without it a null element throws NullPointerException.~sorted(Comparator.nullsLast(Comparator.naturalOrder()))
+Lambda comparator (a, b) -> int~**Rule:** negative means a comes first, zero means equal, positive means b comes first.¶**Why use it:** custom logic. Use Integer.compare(a, b) and not a - b, which can overflow.~sorted((a, b) -> Integer.compare(a.getAge(), b.getAge()))
+Map.Entry.comparingByValue(Comparator)~**1st parameter (optional):** a Comparator for the values.¶**Why add it:** sort map entries by value highest first.~map.entrySet().stream().sorted(Map.Entry.comparingByValue(Comparator.reverseOrder()))
+Map.Entry.comparingByKey(Comparator)~**1st parameter (optional):** a Comparator for the keys.¶**Why add it:** sort entries by key with a custom order.~.sorted(Map.Entry.comparingByKey(String.CASE_INSENSITIVE_ORDER))
+max(Comparator) / min(Comparator)~**1st parameter:** a Comparator (terminal operations).¶**Why add it:** objects have no natural largest or smallest, so you say how to compare. Returns Optional.~emps.stream().max(Comparator.comparingDouble(Emp::getSalary))
+@@Streams: collect() and Collectors, parameters explained
+collect(Collector)~**1st parameter:** a Collector that says how to gather the elements.¶**Why use it:** terminal operation that builds a List, Set, Map or one value.~stream.collect(Collectors.toList())
+collect(supplier, accumulator, combiner)~**1st:** Supplier creates the container. **2nd:** BiConsumer adds one element. **3rd:** BiConsumer merges two containers (used only in parallel).¶**Why use it:** build your own container without writing a Collector.~collect(ArrayList::new, ArrayList::add, ArrayList::addAll)
+toCollection(Supplier)~**1st parameter:** the constructor of the collection.¶**Why add it:** toList() does not promise the type. This gives you TreeSet, LinkedList or ArrayDeque.~Collectors.toCollection(TreeSet::new)
+toMap(keyFn, valueFn)~**1st:** gives the key. **2nd:** gives the value.¶**Why 2 parameters:** the Collector must know what to use as key and value. Throws IllegalStateException when two elements give the same key.~Collectors.toMap(Emp::getName, Emp::getSalary)
+toMap(keyFn, valueFn, mergeFunction)~**3rd parameter:** a BinaryOperator that picks what to keep when two elements give the same key.¶**Why add it:** stops the duplicate key exception. (a, b) -> a keeps the first. (a, b) -> a + b adds them.~Collectors.toMap(w -> w, w -> 1, Integer::sum) // word count
+toMap(keyFn, valueFn, merge, mapSupplier)~**4th parameter:** a Supplier of the Map.¶**Why add it:** the default HashMap has no order. Use LinkedHashMap to keep the stream order, or TreeMap for sorted keys.~Collectors.toMap(k, v, (a, b) -> a, LinkedHashMap::new)
+groupingBy(classifier)~**1st parameter:** a function that returns the group key.¶**Why use it:** like GROUP BY. Result is Map<K, List<T>>.~Collectors.groupingBy(Emp::getDept)
+groupingBy(classifier, downstream)~**2nd parameter:** a Collector applied to each group.¶**Why add it:** by default each group is a List. A downstream changes that: counting(), summingInt(), averagingDouble(), mapping().~Collectors.groupingBy(Emp::getDept, Collectors.counting()) // {IT=2, HR=2}
+groupingBy(classifier, mapFactory, downstream)~**2nd (middle):** Supplier of the Map. **3rd:** the downstream Collector.¶**Why add the 2nd:** choose the Map type, usually TreeMap so the keys come out sorted.~Collectors.groupingBy(Emp::getDept, TreeMap::new, Collectors.toList())
+partitioningBy(predicate, downstream)~**1st:** a condition. **2nd:** a Collector for each of the two groups.¶**Why add the 2nd:** same as groupingBy, but there are always exactly two groups, true and false, even if one is empty.~Collectors.partitioningBy(n -> n > 5, Collectors.counting())
+joining(delimiter, prefix, suffix)~**1st:** goes between items. **2nd:** goes at the start. **3rd:** goes at the end.¶**Why add them:** build "[a, b, c]" in one step. Works only on a stream of Strings, so map to String first.~Collectors.joining(", ", "[", "]")
+mapping(mapper, downstream)~**1st:** converts each element. **2nd:** Collector for the converted items.¶**Why add it:** inside groupingBy you often want only the names, not whole objects.~groupingBy(Emp::getDept, mapping(Emp::getName, toList()))
+filtering(predicate, downstream)~**1st:** a condition. **2nd:** Collector for the elements that pass.¶**Why use it:** filtering inside a group keeps empty groups. A filter() before groupingBy removes those groups completely.~groupingBy(Emp::getDept, filtering(e -> e.getAge() > 40, counting()))
+flatMapping(mapper, downstream)~**1st:** returns a Stream for each element. **2nd:** Collector for the flattened items.¶**Why use it:** group and flatten in one step, for example all skills per department.~groupingBy(Emp::getDept, flatMapping(e -> e.getSkills().stream(), toSet()))
+reducing(identity, operator)~**1st (identity):** starting value, also the answer for an empty group. **2nd:** how to combine two values.¶**Why use it:** custom aggregation inside groupingBy.~reducing(0, Integer::sum)
+reducing(identity, mapper, operator)~**1st:** starting value. **2nd:** converts each element first. **3rd:** how to combine.¶**Why add the mapper:** the stream holds objects, but you reduce numbers.~reducing(0, Emp::getSalary, Integer::sum)
+collectingAndThen(downstream, finisher)~**1st:** a Collector. **2nd:** a function applied to its final result.¶**Why add it:** change the result type, for example make the List unmodifiable or take its size.~collectingAndThen(toList(), Collections::unmodifiableList)
+teeing(collector1, collector2, merger)~**1st and 2nd:** two Collectors run on the same elements. **3rd:** a BiFunction that joins both results.¶**Why use it:** get two results in one pass over the stream (Java 12).~teeing(counting(), summingInt(x -> x), (n, sum) -> sum / n)
+summingInt / averagingInt(mapper)~**1st parameter:** a function that returns the number to use.¶**Why add it:** the stream holds objects, so you say which number to add or average.~Collectors.averagingInt(Emp::getAge)
+minBy(comparator) / maxBy(comparator)~**1st parameter:** a Comparator.¶**Why add it:** objects have no natural largest. The result is an Optional.~groupingBy(Emp::getDept, maxBy(Comparator.comparingDouble(Emp::getSalary)))
+counting()~**Parameters:** none.¶**Why use it:** returns a Long count of the elements. Mostly used as a downstream.~groupingBy(String::length, counting())
+`;
+function addPack9(){
+  if (S.pack9V === 1) return;
+  let cat;
+  P9_M.trim().split('\n').forEach(l => {
+    if (l.startsWith('@@')){ const name = l.slice(2); cat = S.code.refs.find(c => c.name === name) || (S.code.refs.push({id:uid(), name, desc:'', methods:[]}), S.code.refs[S.code.refs.length - 1]); }
+    else { const [sig, desc, ex] = l.split('~'); if (!cat.methods.some(m => m.sig === sig)) cat.methods.push({id:uid(), sig, desc:desc.replace(/¶/g, '\n\n'), ex}); }
+  });
+  S.pack9V = 1;
+}
+
 function migrate(){
   const norm = x => String(x).trim().toLowerCase();
   if (S.outlineV !== 1){
@@ -2838,6 +3184,8 @@ function migrate(){
   addPack3();
   addPack4();
   addPack6();
+  addPack8();
+  addPack9();
   if (S.solV !== 2){ S.code.questions.forEach(q => { q.solution = ''; q.notes = ''; }); S.solV = 2; }
 }
 
@@ -3531,6 +3879,8 @@ function renderQList(){
       </div>
       <div class="qb">
         <h5>Problem</h5><div class="md">${md(x.problem)}</div>
+        <h5>Sample input / data</h5><textarea class="qio" data-qid="${x.id}" data-f="input" rows="2" placeholder="Add sample input or data here">${esc(x.input || '')}</textarea>
+        <h5>Expected output</h5><textarea class="qio" data-qid="${x.id}" data-f="output" rows="2" placeholder="Add the expected output here">${esc(x.output || '')}</textarea>
         <h5>Solution</h5>${x.solution ? codeBlock(x.solution) : '<p class="nonotes">No solution added yet.</p>'}
         <h5>Explanation &amp; my notes</h5><div class="md">${md(x.notes)}</div>
         <div class="card-act"><button class="btn sm primary" data-act="editQ" data-id="${x.id}">Edit</button>
